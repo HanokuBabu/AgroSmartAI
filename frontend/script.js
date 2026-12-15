@@ -3,7 +3,7 @@
 // AGROSMART AI - MAIN FRONTEND JAVASCRIPT
 // ==========================================
 
-const API = "http://127.0.0.1:5000";
+const API = "";
 
 // HTML elements
 const crop = document.getElementById("crop");

@@ -1,17 +1,20 @@
 
 from flask import Flask, jsonify, request
-from flask_cors import CORS
 
 import requests
 import time
+from pathlib import Path
 
 from irrigation import (
     get_irrigation_recommendation,
     get_crop_thresholds
 )
 
-app = Flask(__name__)
-CORS(app)
+app = Flask(
+    __name__,
+    static_folder=str(Path(__file__).resolve().parent.parent / "frontend"),
+    static_url_path=""
+)
 
 
 # ==========================================
@@ -97,10 +100,7 @@ def update_crop_thresholds():
 @app.route("/")
 def home():
 
-    return jsonify({
-        "project": "AgroSmart AI",
-        "status": "Online"
-    })
+    return app.send_static_file("index.html")
 
 
 # ==========================================
@@ -576,5 +576,5 @@ if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
         port=5000,
-        debug=True
+        debug=False
     )
