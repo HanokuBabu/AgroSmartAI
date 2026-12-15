@@ -1,0 +1,106 @@
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f1f7f1;
+    color: #203b29;
+}
+
+header {
+    background: #176b3a;
+    color: white;
+    padding: 25px 6%;
+}
+
+header h1 {
+    margin: 0;
+}
+
+#backendStatus {
+    display: inline-block;
+    margin-top: 10px;
+    background: #ffffff25;
+    padding: 8px 15px;
+    border-radius: 20px;
+}
+
+main {
+    max-width: 1100px;
+    margin: 30px auto;
+    padding: 0 20px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 18px;
+    margin: 25px 0;
+}
+
+.card {
+    background: white;
+    padding: 24px;
+    margin-bottom: 20px;
+    border-radius: 14px;
+    box-shadow: 0 3px 12px #00000010;
+}
+
+.card h1 {
+    color: #176b3a;
+    font-size: 30px;
+}
+
+.card h2 {
+    color: #176b3a;
+}
+
+label {
+    display: block;
+    margin-top: 18px;
+    font-weight: bold;
+}
+
+select {
+    width: 100%;
+    padding: 12px;
+    margin-top: 8px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-size: 16px;
+}
+
+button {
+    padding: 12px 18px;
+    margin: 8px 5px 8px 0;
+    border: none;
+    border-radius: 8px;
+    background: #dce9df;
+    color: #176b3a;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button.active {
+    background: #176b3a;
+    color: white;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.note {
+    color: #888;
+    font-size: 13px;
+}
+
+footer {
+    text-align: center;
+    padding: 20px;
+    color: #718075;
+}

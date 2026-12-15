@@ -1,0 +1,580 @@
+
+from flask import Flask, jsonify, request
+from flask_cors import CORS
+
+import requests
+import time
+
+from irrigation import (
+    get_irrigation_recommendation,
+    get_crop_thresholds
+)
+
+app = Flask(__name__)
+CORS(app)
+
+
+# ==========================================
+# AGROSMART AI CONFIGURATION
+# ==========================================
+
+system_config = {
+    "crop": "Rice",
+    "stage": "Seedling",
+    "mode": "AUTOMATIC",
+    "pump": "OFF",
+    "soil_moisture": None,
+    "threshold": 35.0,
+    "stop_threshold": 55.0
+}
+
+
+# ==========================================
+# GUNTUR WEATHER CONFIGURATION
+# ==========================================
+
+WEATHER_LAT = 16.3067
+WEATHER_LON = 80.4365
+
+WEATHER_CACHE_SECONDS = 600
+
+weather_cache = {
+    "data": None,
+    "updated_at": 0
+}
+
+
+# ==========================================
+# AUTOMATIC IRRIGATION CONTROLLER
+# ==========================================
+
+def automatic_irrigation_control():
+
+    if system_config["mode"] != "AUTOMATIC":
+        system_config["pump"] = "OFF"
+        return
+
+    moisture = system_config["soil_moisture"]
+    start = system_config["threshold"]
+    stop = system_config["stop_threshold"]
+
+    if moisture is None or start is None or stop is None:
+        system_config["pump"] = "OFF"
+        return
+
+    if start >= stop:
+        system_config["pump"] = "OFF"
+        return
+
+    if moisture < start:
+        system_config["pump"] = "ON"
+
+    elif moisture >= stop:
+        system_config["pump"] = "OFF"
+
+    # Between thresholds, retain previous pump state.
+
+
+# ==========================================
+# LOAD CROP-STAGE THRESHOLDS
+# ==========================================
+
+def update_crop_thresholds():
+
+    start, stop = get_crop_thresholds(
+        system_config["crop"],
+        system_config["stage"]
+    )
+
+    system_config["threshold"] = float(start)
+    system_config["stop_threshold"] = float(stop)
+
+
+# ==========================================
+# HOME
+# ==========================================
+
+@app.route("/")
+def home():
+
+    return jsonify({
+        "project": "AgroSmart AI",
+        "status": "Online"
+    })
+
+
+# ==========================================
+# DASHBOARD STATUS
+# ==========================================
+
+@app.route("/api/status")
+def status():
+
+    return jsonify(system_config)
+
+
+# ==========================================
+# CROP AND STAGE CONFIGURATION
+# ==========================================
+
+@app.route("/api/config", methods=["POST"])
+def update_config():
+
+    data = request.get_json(silent=True) or {}
+
+    valid_crops = [
+        "Rice", "Cotton", "Chilli",
+        "Maize", "Groundnut", "Sugarcane"
+    ]
+
+    valid_stages = [
+        "Seedling", "Vegetative",
+        "Flowering", "Maturity"
+    ]
+
+    if data.get("crop") in valid_crops:
+        system_config["crop"] = data["crop"]
+
+    if data.get("stage") in valid_stages:
+        system_config["stage"] = data["stage"]
+
+    if data.get("mode") in ["AUTOMATIC", "MANUAL"]:
+        system_config["mode"] = data["mode"]
+
+    update_crop_thresholds()
+    automatic_irrigation_control()
+
+    return jsonify({
+        "message": "Configuration updated successfully",
+        "configuration": system_config
+    })
+
+
+# ==========================================
+# RECEIVE ESP32 SENSOR DATA
+# ==========================================
+
+@app.route("/api/sensor", methods=["POST"])
+def update_sensor():
+
+    data = request.get_json(silent=True) or {}
+    moisture = data.get("soil_moisture")
+
+    if (
+        isinstance(moisture, bool)
+        or not isinstance(moisture, (int, float))
+        or not 0 <= moisture <= 100
+    ):
+        return jsonify({
+            "error": "Moisture must be between 0 and 100."
+        }), 400
+
+    system_config["soil_moisture"] = float(moisture)
+
+    automatic_irrigation_control()
+
+    return jsonify({
+        "message": "Sensor reading received",
+        "soil_moisture": system_config["soil_moisture"],
+        "pump": system_config["pump"]
+    })
+
+
+# ==========================================
+# MANUAL THRESHOLD CONFIGURATION
+# ==========================================
+
+@app.route("/api/threshold", methods=["POST"])
+def set_threshold():
+
+    data = request.get_json(silent=True) or {}
+
+    threshold = data.get("threshold")
+    stop_threshold = data.get("stop_threshold")
+
+    if (
+        isinstance(threshold, bool)
+        or not isinstance(threshold, (int, float))
+        or not 0 <= threshold <= 100
+    ):
+        return jsonify({
+            "error": "Start threshold must be between 0 and 100."
+        }), 400
+
+    if (
+        isinstance(stop_threshold, bool)
+        or not isinstance(stop_threshold, (int, float))
+        or not 0 <= stop_threshold <= 100
+    ):
+        return jsonify({
+            "error": "Stop threshold must be between 0 and 100."
+        }), 400
+
+    if threshold >= stop_threshold:
+        return jsonify({
+            "error": "Start threshold must be lower than stop threshold."
+        }), 400
+
+    system_config["threshold"] = float(threshold)
+    system_config["stop_threshold"] = float(stop_threshold)
+
+    automatic_irrigation_control()
+
+    return jsonify({
+        "message": "Thresholds updated successfully",
+        "start_threshold": system_config["threshold"],
+        "stop_threshold": system_config["stop_threshold"],
+        "pump": system_config["pump"]
+    })
+
+
+# ==========================================
+# MANUAL PUMP CONTROL
+# ==========================================
+
+@app.route("/api/manual-pump", methods=["POST"])
+def manual_pump():
+
+    data = request.get_json(silent=True) or {}
+    command = data.get("pump")
+
+    if system_config["mode"] != "MANUAL":
+        return jsonify({
+            "error": "Switch to MANUAL mode first."
+        }), 400
+
+    if command not in ["ON", "OFF"]:
+        return jsonify({
+            "error": "Pump command must be ON or OFF."
+        }), 400
+
+    system_config["pump"] = command
+
+    return jsonify({
+        "message": "Manual pump command updated",
+        "mode": system_config["mode"],
+        "pump": system_config["pump"]
+    })
+
+
+# ==========================================
+# WEATHER-AWARE AI RECOMMENDATION
+# ==========================================
+
+@app.route("/api/recommendation", methods=["GET"])
+def recommendation():
+
+    current_time = time.time()
+
+    # Only use recent cached weather data.
+    weather = None
+
+    if (
+        weather_cache["data"] is not None
+        and current_time - weather_cache["updated_at"]
+        < WEATHER_CACHE_SECONDS
+    ):
+        weather = weather_cache["data"]
+
+    result = get_irrigation_recommendation(
+        soil_moisture=system_config["soil_moisture"],
+        threshold=system_config["threshold"],
+        crop=system_config["crop"],
+        stage=system_config["stage"],
+        weather=weather
+    )
+
+    return jsonify({
+        "crop": system_config["crop"],
+        "stage": system_config["stage"],
+        "mode": system_config["mode"],
+        "start_threshold": system_config["threshold"],
+        "stop_threshold": system_config["stop_threshold"],
+        **result,
+        "pump": system_config["pump"]
+    })
+
+
+# ==========================================
+# LIVE WEATHER API - OPEN METEO
+# ==========================================
+
+@app.route("/api/weather", methods=["GET"])
+def get_weather():
+
+    current_time = time.time()
+
+    # Return cached weather data when available.
+    if (
+        weather_cache["data"] is not None
+        and current_time - weather_cache["updated_at"]
+        < WEATHER_CACHE_SECONDS
+    ):
+        return jsonify(weather_cache["data"])
+
+    url = "https://api.open-meteo.com/v1/forecast"
+
+    params = {
+        "latitude": WEATHER_LAT,
+        "longitude": WEATHER_LON,
+
+        "current": (
+            "temperature_2m,"
+            "relative_humidity_2m,"
+            "precipitation,"
+            "rain,"
+            "weather_code"
+        ),
+
+        "hourly": (
+            "precipitation_probability,"
+            "precipitation"
+        ),
+
+        "forecast_hours": 24,
+        "timezone": "Asia/Kolkata"
+    }
+
+    try:
+
+        response = requests.get(
+            url,
+            params=params,
+            timeout=10
+        )
+
+        response.raise_for_status()
+
+        data = response.json()
+
+        current = data["current"]
+        hourly = data["hourly"]
+
+        probabilities = [
+            value
+            for value in hourly["precipitation_probability"]
+            if value is not None
+        ]
+
+        rainfall = [
+            value
+            for value in hourly["precipitation"]
+            if value is not None
+        ]
+
+        weather_result = {
+            "location": "Guntur, Andhra Pradesh",
+
+            "temperature": current["temperature_2m"],
+
+            "humidity": current["relative_humidity_2m"],
+
+            "current_rainfall": current["rain"],
+
+            "current_precipitation": current["precipitation"],
+
+            "weather_code": current["weather_code"],
+
+            "rain_probability_24h": (
+                max(probabilities)
+                if probabilities else None
+            ),
+
+            "expected_rainfall_24h": round(
+                sum(rainfall), 2
+            ),
+
+            "forecast_hours": 24,
+
+            "timezone": data.get("timezone"),
+
+            "updated_at": current["time"],
+
+            "source": "Open-Meteo",
+
+            "status": "success"
+        }
+
+        weather_cache["data"] = weather_result
+        weather_cache["updated_at"] = current_time
+
+        return jsonify(weather_result)
+
+    except (
+        requests.RequestException,
+        KeyError,
+        TypeError,
+        ValueError
+    ):
+
+        return jsonify({
+            "status": "error",
+            "message": "Weather data is temporarily unavailable."
+        }), 503
+
+
+
+# ==========================================
+# AGROSMART AI - SCENARIO SIMULATOR API
+# SIMULATION ONLY - NO HARDWARE CONTROL
+# ==========================================
+
+@app.route("/api/simulate-recommendation", methods=["POST"])
+def simulate_recommendation():
+    try:
+        data = request.get_json(silent=True) or {}
+
+        sim_crop = data.get("crop", "Rice")
+        sim_stage = data.get("stage", "Seedling")
+
+        soil = float(data["soil_moisture"])
+        rain_probability = float(data["rain_probability"])
+        expected_rainfall = float(data["expected_rainfall"])
+
+        valid_crops = [
+            "Rice", "Cotton", "Chilli",
+            "Maize", "Groundnut", "Sugarcane"
+        ]
+
+        valid_stages = [
+            "Seedling", "Vegetative",
+            "Flowering", "Maturity"
+        ]
+
+        if sim_crop not in valid_crops:
+            return jsonify({"error": "Invalid crop"}), 400
+
+        if sim_stage not in valid_stages:
+            return jsonify({"error": "Invalid growth stage"}), 400
+
+        if not 0 <= soil <= 100:
+            return jsonify({"error": "Soil moisture must be 0-100"}), 400
+
+        if not 0 <= rain_probability <= 100:
+            return jsonify({"error": "Rain probability must be 0-100"}), 400
+
+        if expected_rainfall < 0:
+            return jsonify({"error": "Rainfall cannot be negative"}), 400
+
+        start_threshold, stop_threshold = get_crop_thresholds(
+            sim_crop, sim_stage
+        )
+
+        simulated_weather = {
+            "rain_probability_24h": rain_probability,
+            "expected_rainfall_24h": expected_rainfall
+        }
+
+        result = get_irrigation_recommendation(
+            soil,
+            start_threshold,
+            sim_crop,
+            sim_stage,
+            weather=simulated_weather
+        )
+
+        return jsonify({
+            "simulation": True,
+            "crop": sim_crop,
+            "stage": sim_stage,
+            "soil_moisture": soil,
+            "start_threshold": start_threshold,
+            "stop_threshold": stop_threshold,
+            "rain_probability_24h": rain_probability,
+            "expected_rainfall_24h": expected_rainfall,
+            "decision": result.get("decision"),
+            "priority": result.get("priority"),
+            "crop_guidance": result.get("crop_guidance"),
+            "weather_status": result.get("weather_status"),
+            "message": result.get("message"),
+            "pump_control": "DISABLED - SIMULATION ONLY"
+        })
+
+    except (KeyError, TypeError, ValueError):
+        return jsonify({
+            "error": "Invalid or missing simulation inputs."
+        }), 400
+
+
+@app.route("/api/compare-crops", methods=["POST"])
+def compare_crops():
+    try:
+        data = request.get_json(silent=True) or {}
+
+        stage = data.get("stage", "Seedling")
+        soil = float(data["soil_moisture"])
+        rain_probability = float(data["rain_probability"])
+        rainfall = float(data["expected_rainfall"])
+
+        crops = [
+            "Rice", "Cotton", "Chilli",
+            "Maize", "Groundnut", "Sugarcane"
+        ]
+
+        stages = [
+            "Seedling", "Vegetative",
+            "Flowering", "Maturity"
+        ]
+
+        if stage not in stages:
+            return jsonify({"error": "Invalid growth stage"}), 400
+
+        if not 0 <= soil <= 100:
+            return jsonify({"error": "Invalid soil moisture"}), 400
+
+        if not 0 <= rain_probability <= 100 or rainfall < 0:
+            return jsonify({"error": "Invalid weather values"}), 400
+
+        weather = {
+            "rain_probability_24h": rain_probability,
+            "expected_rainfall_24h": rainfall
+        }
+
+        comparisons = []
+
+        for crop in crops:
+            start, stop = get_crop_thresholds(crop, stage)
+
+            result = get_irrigation_recommendation(
+                soil,
+                start,
+                crop,
+                stage,
+                weather=weather
+            )
+
+            comparisons.append({
+                "crop": crop,
+                "stage": stage,
+                "soil_moisture": soil,
+                "start_threshold": start,
+                "stop_threshold": stop,
+                "decision": result.get("decision"),
+                "priority": result.get("priority"),
+                "message": result.get("message")
+            })
+
+        return jsonify({
+            "comparison": True,
+            "results": comparisons,
+            "pump_control": "DISABLED - SIMULATION ONLY"
+        })
+
+    except (KeyError, TypeError, ValueError):
+        return jsonify({
+            "error": "Invalid or missing comparison inputs"
+        }), 400
+
+# ==========================================
+# START SERVER
+# ==========================================
+
+if __name__ == "__main__":
+
+    update_crop_thresholds()
+
+    app.run(
+        host="0.0.0.0",
+        port=5000,
+        debug=True
+    )

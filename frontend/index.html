@@ -1,0 +1,411 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgroSmart AI | Smart Irrigation</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<header>
+    <h1>🌱 AgroSmart AI</h1>
+    <p>Smart Irrigation & Water Optimization</p>
+    <span id="backendStatus">Connecting...</span>
+</header>
+
+<main>
+
+    <h2>Farm Dashboard</h2>
+    <p>Monitor your crops and manage irrigation.</p>
+
+    <!-- LIVE MONITORING -->
+    <div class="grid">
+
+        <div class="card">
+            <h3>🌿 Soil Moisture</h3>
+            <h1 id="moisture">--%</h1>
+            <p id="sensorStatus">Waiting for ESP32</p>
+        </div>
+
+        <div class="card">
+            <h3>💧 Water Pump</h3>
+            <h1 id="pump">OFF</h1>
+            <p id="pumpStatus">Software simulation</p>
+        </div>
+
+        <div class="card">
+            <h3>⚙️ Irrigation Mode</h3>
+            <h1 id="mode">AUTOMATIC</h1>
+            <p>Current operating mode</p>
+        </div>
+
+    </div>
+
+    <!-- CROP CONFIGURATION -->
+    <div class="card">
+        <h2>🌾 Crop Configuration</h2>
+
+        <label for="crop">Select Crop</label>
+        <select id="crop">
+            <option>Rice</option>
+            <option>Cotton</option>
+            <option>Chilli</option>
+            <option>Maize</option>
+            <option>Groundnut</option>
+            <option>Sugarcane</option>
+        </select>
+
+        <label for="stage">Growth Stage</label>
+        <select id="stage">
+            <option>Seedling</option>
+            <option>Vegetative</option>
+            <option>Flowering</option>
+            <option>Maturity</option>
+        </select>
+
+        <p id="cropInfo">Rice | Seedling</p>
+    </div>
+
+    <!-- AI RECOMMENDATION -->
+    <div class="card recommendation-card">
+
+        <h2>🤖 AI Irrigation Recommendation</h2>
+
+        <p>Decision:</p>
+        <h3 id="recommendation">Waiting...</h3>
+
+        <p>Priority:</p>
+        <h3 id="priority">UNKNOWN</h3>
+
+        <p>Crop Guidance:</p>
+        <p id="cropGuidance">Waiting for crop guidance...</p>
+        
+        <hr>
+        
+        <h3>🌦️ Weather Impact</h3>
+
+        <p>Weather Status:</p>
+        <h3 id="weatherDecisionStatus">WAITING</h3>
+
+        <p>Rain Probability:</p>
+        <h3 id="decisionRainProbability">--%</h3>
+
+        <p>Expected Rainfall:</p>
+        <h3 id="decisionExpectedRainfall">-- mm</h3>
+
+        <hr>
+
+        <h3>💡 AI Decision Explanation</h3>
+
+        <p id="recommendationMessage">
+            Waiting for recommendation...
+        </p>
+    </div>
+
+    <!-- IRRIGATION CONTROL -->
+    <div class="card">
+
+        <h2>🚿 Irrigation Control</h2>
+
+        <div class="mode-controls">
+
+            <button id="autoBtn" class="active">
+                Automatic Mode
+            </button>
+
+            <button id="manualBtn">
+                Manual Mode
+            </button>
+
+        </div>
+
+        <p>Selected mode:</p>
+        <h3 id="selectedMode">AUTOMATIC</h3>
+
+        <p id="controlMessage">
+            Automatic mode selected.
+        </p>
+
+        <hr>
+
+        <h3>Manual Pump Control</h3>
+
+        <button id="pumpBtn" disabled>
+            Turn Pump ON
+        </button>
+
+        <p class="note">
+            Manual control is available only in Manual Mode.
+        </p>
+
+        <p class="note">
+            Pump commands are currently software simulations.
+            Physical hardware activation is disabled.
+        </p>
+
+    </div>
+
+    <!-- THRESHOLD INFORMATION -->
+    <div class="card">
+
+        <h2>🎯 Irrigation Thresholds</h2>
+
+        <div class="grid">
+
+            <div>
+                <h3>Start Threshold</h3>
+                <h2 id="startThreshold">40%</h2>
+                <p>Pump ON below this value</p>
+            </div>
+
+            <div>
+                <h3>Stop Threshold</h3>
+                <h2 id="stopThreshold">60%</h2>
+                <p>Pump OFF at or above this value</p>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- LIVE WEATHER -->
+    <div class="card">
+
+        <h2>🌦️ Live Weather Information</h2>
+
+        <p id="weatherLocation">Guntur, Andhra Pradesh</p>
+
+        <div class="grid">
+
+            <div class="card">
+                <h3>🌡️ Temperature</h3>
+                <h1 id="weatherTemperature">--°C</h1>
+            </div>
+
+            <div class="card">
+                <h3>💧 Humidity</h3>
+                <h1 id="weatherHumidity">--%</h1>
+            </div>
+
+            <div class="card">
+                <h3>🌧️ Current Rainfall</h3>
+                <h1 id="currentRainfall">-- mm</h1>
+            </div>
+
+            <div class="card">
+                <h3>☔ Rain Probability</h3>
+                <h1 id="rainProbability">--%</h1>
+                <p>Next 24 hours</p>
+            </div>
+
+            <div class="card">
+                <h3>🌧️ Expected Rainfall</h3>
+                <h1 id="expectedRainfall">-- mm</h1>
+                <p>Next 24 hours</p>
+            </div>
+
+        </div>
+
+        <p id="weatherStatus">
+            Connecting to weather service...
+        </p>
+
+        <p id="weatherUpdated">
+            Last updated: --
+        </p>
+
+        <button id="refreshWeatherBtn">
+            🔄 Refresh Weather
+        </button>
+
+        <p class="note">
+            Weather information is used for monitoring.
+            It does not currently control the water pump.
+        </p>
+
+    </div>
+
+    <!-- IRRIGATION SCENARIO SIMULATOR -->
+    <div class="card">
+        <h2>🧪 AI Irrigation Scenario Simulator</h2>
+
+        <p class="note">
+            SIMULATION ONLY. These values do not change
+            ESP32 readings, live weather or pump controls.
+        </p>
+
+        <label for="simCrop">Select Crop</label>
+        <select id="simCrop">
+            <option>Rice</option>
+            <option>Cotton</option>
+            <option>Chilli</option>
+            <option>Maize</option>
+            <option>Groundnut</option>
+            <option>Sugarcane</option>
+        </select>
+
+        <label for="simStage">Growth Stage</label>
+        <select id="simStage">
+            <option>Seedling</option>
+            <option>Vegetative</option>
+            <option>Flowering</option>
+            <option>Maturity</option>
+        </select>
+
+        <label for="simMoisture">
+            Simulated Soil Moisture (%)
+        </label>
+        <input
+            type="number"
+            id="simMoisture"
+            min="0"
+            max="100"
+            value="20"
+        >
+
+        <label for="simRainProbability">
+            Rain Probability (%)
+        </label>
+        <input
+            type="number"
+            id="simRainProbability"
+            min="0"
+            max="100"
+            value="5"
+        >
+
+        <label for="simRainfall">
+            Expected Rainfall (mm)
+        </label>
+        <input
+            type="number"
+            id="simRainfall"
+            min="0"
+            step="0.1"
+            value="0"
+        >
+
+        <button id="runSimulationBtn">
+            🧠 Run AI Simulation
+        </button>
+
+        <hr>
+
+        <h3>📊 Simulation Results</h3>
+
+        <p>Decision:</p>
+        <h3 id="simDecision">Waiting...</h3>
+
+        <p>Priority:</p>
+        <h3 id="simPriority">--</h3>
+
+        <p>Weather Status:</p>
+        <h3 id="simWeatherStatus">--</h3>
+
+        <p>Crop Guidance:</p>
+        <p id="simCropGuidance">Waiting...</p>
+
+        <p>AI Explanation:</p>
+        <p id="simMessage">Run a scenario to see the result.</p>
+
+        <p id="simPumpStatus" class="note">
+            Pump control disabled.
+        </p>
+
+        <p id="simError"></p>
+    </div>
+</main>
+
+
+<section class="card" id="cropComparisonSection">
+    <h2>🌾 AI Crop Comparison</h2>
+    <p>Compare irrigation recommendations for six crops.</p>
+
+    <label>Growth Stage</label>
+    <select id="compareStage">
+        <option>Seedling</option>
+        <option>Vegetative</option>
+        <option>Flowering</option>
+        <option>Maturity</option>
+    </select>
+
+    <label>Soil Moisture (%)</label>
+    <input type="number" id="compareMoisture"
+           min="0" max="100" value="30">
+
+    <label>Rain Probability (%)</label>
+    <input type="number" id="compareRain"
+           min="0" max="100" value="10">
+
+    <label>Expected Rainfall (mm)</label>
+    <input type="number" id="compareRainfall"
+           min="0" value="0">
+
+    <button id="compareCropsBtn">
+        Compare All Crops
+    </button>
+
+    <p id="compareError"></p>
+
+    <div id="comparisonResults">
+        <p>Waiting for comparison...</p>
+    </div>
+    <div class="chart-container" style="position: relative; height: 350px; width: 100%;">
+    <h3>Crop Irrigation Threshold Analysis</h3>
+    <canvas id="cropComparisonChart"></canvas>
+</div>
+</section>
+
+
+<section class="card" id="waterCalculator">
+    <h2>💧 Crop Water Requirement Estimator</h2>
+    <p>Estimate irrigation water quantity for your field.</p>
+
+    <label>Crop Type</label>
+    <select id="waterCrop">
+        <option>Rice</option>
+        <option>Cotton</option>
+        <option>Chilli</option>
+        <option>Maize</option>
+        <option>Groundnut</option>
+        <option>Sugarcane</option>
+    </select>
+
+    <label>Growth Stage</label>
+    <select id="waterStage">
+        <option>Seedling</option>
+        <option>Vegetative</option>
+        <option>Flowering</option>
+        <option>Maturity</option>
+    </select>
+
+    <label>Land Area (acres)</label>
+    <input type="number" id="landArea"
+           min="0.01" step="0.01" value="1">
+
+    <label>Water Depth (mm)</label>
+    <input type="number" id="waterDepth"
+           min="0" step="0.1" value="5">
+
+    <button id="calculateWaterBtn">
+        Calculate Water Requirement
+    </button>
+
+    <div id="waterResult">
+        <p>Enter your field details to calculate.</p>
+    </div>
+</section>
+
+</main>
+
+<footer>
+    AgroSmart AI
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
