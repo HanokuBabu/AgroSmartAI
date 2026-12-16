@@ -32,7 +32,10 @@ system_config = {
     "soil_moisture": None,
     "threshold": 35.0,
     "stop_threshold": 55.0,
-    "sensor_last_updated": None
+    "sensor_last_updated": None,
+    "theft_detected": False,
+    "theft_last_updated": None,
+    "local_button": "RELEASED"
 }
 
 
@@ -58,7 +61,6 @@ weather_cache = {
 def automatic_irrigation_control():
 
     if system_config["mode"] != "AUTOMATIC":
-        system_config["pump"] = "OFF"
         return
 
     moisture = system_config["soil_moisture"]
@@ -184,6 +186,23 @@ def update_sensor():
 
     system_config["soil_moisture"] = float(moisture)
     system_config["sensor_last_updated"] = datetime.now(timezone.utc).isoformat()
+
+    if "ir_theft" in data:
+        if not isinstance(data["ir_theft"], bool):
+            return jsonify({
+                "error": "ir_theft must be a boolean."
+            }), 400
+
+        theft_detected = data["ir_theft"]
+        system_config["theft_detected"] = theft_detected
+        system_config["theft_last_updated"] = (
+            datetime.now(timezone.utc).isoformat()
+            if theft_detected
+            else None
+        )
+
+    if data.get("local_button") in ["PRESSED", "RELEASED"]:
+        system_config["local_button"] = data["local_button"]
 
     automatic_irrigation_control()
 

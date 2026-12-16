@@ -518,6 +518,11 @@ async function updateDashboard() {
             );
         }
 
+        display(
+            "theftStatus",
+            data.theft_detected ? "ALARM - Object detected" : "Clear"
+        );
+
         // Pump and mode
         display("pump", currentPump);
         display("mode", currentMode);
