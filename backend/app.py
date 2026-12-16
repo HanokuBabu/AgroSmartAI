@@ -3,6 +3,9 @@ from flask import Flask, jsonify, request
 
 import requests
 import time
+import hmac
+import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 from irrigation import (
@@ -28,7 +31,8 @@ system_config = {
     "pump": "OFF",
     "soil_moisture": None,
     "threshold": 35.0,
-    "stop_threshold": 55.0
+    "stop_threshold": 55.0,
+    "sensor_last_updated": None
 }
 
 
@@ -158,6 +162,15 @@ def update_config():
 def update_sensor():
 
     data = request.get_json(silent=True) or {}
+
+    expected_api_key = os.getenv("ESP32_API_KEY")
+    if expected_api_key:
+        supplied_api_key = request.headers.get("X-ESP32-Key", "")
+        if not hmac.compare_digest(supplied_api_key, expected_api_key):
+            return jsonify({
+                "error": "Invalid ESP32 API key."
+            }), 401
+
     moisture = data.get("soil_moisture")
 
     if (
@@ -170,6 +183,7 @@ def update_sensor():
         }), 400
 
     system_config["soil_moisture"] = float(moisture)
+    system_config["sensor_last_updated"] = datetime.now(timezone.utc).isoformat()
 
     automatic_irrigation_control()
 

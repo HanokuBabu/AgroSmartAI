@@ -508,9 +508,13 @@ async function updateDashboard() {
                 Number(data.soil_moisture).toFixed(1) + "%"
             );
 
+            const lastUpdated = data.sensor_last_updated
+                ? new Date(data.sensor_last_updated).toLocaleString()
+                : "time unavailable";
+
             display(
                 "sensorStatus",
-                "ESP32 Data Received"
+                `ESP32 Data Received — ${lastUpdated}`
             );
         }
 
