@@ -35,20 +35,52 @@ system_config = {
     "sensor_last_updated": None,
     "theft_detected": False,
     "theft_last_updated": None,
-    "local_button": "RELEASED"
+    "local_button": "RELEASED",
+    "weather_location": "Guntur"
 }
 
 
 # ==========================================
-# GUNTUR WEATHER CONFIGURATION
+# LIVE WEATHER CONFIGURATION
 # ==========================================
 
-WEATHER_LAT = 16.3067
-WEATHER_LON = 80.4365
+WEATHER_LOCATIONS = {
+    "Guntur": {
+        "label": "Guntur, Andhra Pradesh",
+        "latitude": 16.3067,
+        "longitude": 80.4365
+    },
+    "Hyderabad": {
+        "label": "Hyderabad, Telangana",
+        "latitude": 17.3850,
+        "longitude": 78.4867
+    },
+    "Vijayawada": {
+        "label": "Vijayawada, Andhra Pradesh",
+        "latitude": 16.5062,
+        "longitude": 80.6480
+    },
+    "Visakhapatnam": {
+        "label": "Visakhapatnam, Andhra Pradesh",
+        "latitude": 17.6868,
+        "longitude": 83.2185
+    },
+    "Chennai": {
+        "label": "Chennai, Tamil Nadu",
+        "latitude": 13.0827,
+        "longitude": 80.2707
+    },
+    "Bengaluru": {
+        "label": "Bengaluru, Karnataka",
+        "latitude": 12.9716,
+        "longitude": 77.5946
+    }
+}
 
 WEATHER_CACHE_SECONDS = 600
 
 weather_cache = {
+    "location": None,
     "data": None,
     "updated_at": 0
 }
@@ -303,7 +335,8 @@ def recommendation():
     weather = None
 
     if (
-        weather_cache["data"] is not None
+        weather_cache["location"] == system_config["weather_location"]
+        and weather_cache["data"] is not None
         and current_time - weather_cache["updated_at"]
         < WEATHER_CACHE_SECONDS
     ):
@@ -336,10 +369,25 @@ def recommendation():
 def get_weather():
 
     current_time = time.time()
+    location_key = request.args.get(
+        "location",
+        system_config["weather_location"]
+    )
+
+    location = WEATHER_LOCATIONS.get(location_key)
+
+    if location is None:
+        return jsonify({
+            "status": "error",
+            "message": "Select a valid location."
+        }), 400
+
+    system_config["weather_location"] = location_key
 
     # Return cached weather data when available.
     if (
-        weather_cache["data"] is not None
+        weather_cache["location"] == location_key
+        and weather_cache["data"] is not None
         and current_time - weather_cache["updated_at"]
         < WEATHER_CACHE_SECONDS
     ):
@@ -348,8 +396,8 @@ def get_weather():
     url = "https://api.open-meteo.com/v1/forecast"
 
     params = {
-        "latitude": WEATHER_LAT,
-        "longitude": WEATHER_LON,
+        "latitude": location["latitude"],
+        "longitude": location["longitude"],
 
         "current": (
             "temperature_2m,"
@@ -396,7 +444,8 @@ def get_weather():
         ]
 
         weather_result = {
-            "location": "Guntur, Andhra Pradesh",
+            "location": location["label"],
+            "location_key": location_key,
 
             "temperature": current["temperature_2m"],
 
@@ -428,6 +477,7 @@ def get_weather():
             "status": "success"
         }
 
+        weather_cache["location"] = location_key
         weather_cache["data"] = weather_result
         weather_cache["updated_at"] = current_time
 

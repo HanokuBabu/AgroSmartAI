@@ -13,6 +13,8 @@ const autoBtn = document.getElementById("autoBtn");
 const manualBtn = document.getElementById("manualBtn");
 const pumpBtn = document.getElementById("pumpBtn");
 const refreshWeatherBtn = document.getElementById("refreshWeatherBtn");
+const weatherLocationSelect =
+    document.getElementById("weatherLocationSelect");
 
 // Current system state
 let currentMode = "AUTOMATIC";
@@ -349,8 +351,12 @@ async function loadWeather() {
     );
 
     try {
+        const locationKey = weatherLocationSelect
+            ? weatherLocationSelect.value
+            : "Guntur";
+
         const response = await fetch(
-            `${API}/api/weather`,
+            `${API}/api/weather?location=${encodeURIComponent(locationKey)}`,
             { cache: "no-store" }
         );
 
@@ -362,11 +368,12 @@ async function loadWeather() {
             );
         }
 
-        // Location
-        display(
-            "weatherLocation",
-            data.location || "Location unavailable"
-        );
+        if (
+            weatherLocationSelect &&
+            data.location_key
+        ) {
+            weatherLocationSelect.value = data.location_key;
+        }
 
         // Temperature
         display(
@@ -436,6 +443,8 @@ async function loadWeather() {
             (data.source || "Weather API")
         );
 
+        await updateRecommendation();
+
     } catch (error) {
 
         display(
@@ -456,6 +465,7 @@ async function loadWeather() {
             refreshWeatherBtn.textContent =
                 "Refresh weather";
         }
+
     }
 }
 
@@ -463,6 +473,13 @@ async function loadWeather() {
 if (refreshWeatherBtn) {
     refreshWeatherBtn.addEventListener(
         "click",
+        loadWeather
+    );
+}
+
+if (weatherLocationSelect) {
+    weatherLocationSelect.addEventListener(
+        "change",
         loadWeather
     );
 }
