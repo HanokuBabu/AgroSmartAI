@@ -365,6 +365,78 @@ def recommendation():
 # LIVE WEATHER API - OPEN METEO
 # ==========================================
 
+def fetch_met_weather(location_key, location):
+    url = "https://api.met.no/weatherapi/locationforecast/2.0/complete"
+
+    response = requests.get(
+        url,
+        params={
+            "lat": location["latitude"],
+            "lon": location["longitude"]
+        },
+        headers={
+            "User-Agent": (
+                "AgroSmartAI/1.0 "
+                "(https://agrosmartai-kf4x.onrender.com)"
+            )
+        },
+        timeout=10
+    )
+
+    response.raise_for_status()
+
+    data = response.json()
+    timeseries = data["properties"]["timeseries"]
+
+    if not timeseries:
+        raise ValueError("MET weather response has no forecast data.")
+
+    current_entry = timeseries[0]
+    current_data = current_entry["data"]
+    current = current_data["instant"]["details"]
+    current_hour = current_data.get(
+        "next_1_hours",
+        {}
+    ).get("details", {})
+
+    rainfall = []
+
+    for entry in timeseries[:24]:
+        hour_details = entry.get(
+            "data",
+            {}
+        ).get("next_1_hours", {}).get("details", {})
+        amount = hour_details.get("precipitation_amount")
+
+        if amount is not None:
+            rainfall.append(float(amount))
+
+    current_rainfall = current_hour.get(
+        "precipitation_amount"
+    )
+
+    return {
+        "location": location["label"],
+        "location_key": location_key,
+        "temperature": current["air_temperature"],
+        "humidity": current["relative_humidity"],
+        "current_rainfall": current_rainfall,
+        "current_precipitation": current_rainfall,
+        "weather_code": (
+            current_data.get("next_1_hours", {})
+            .get("summary", {})
+            .get("symbol_code")
+        ),
+        "rain_probability_24h": None,
+        "expected_rainfall_24h": round(sum(rainfall), 2),
+        "forecast_hours": 24,
+        "timezone": "Asia/Kolkata",
+        "updated_at": current_entry["time"],
+        "source": "MET Norway",
+        "status": "success"
+    }
+
+
 @app.route("/api/weather", methods=["GET"])
 def get_weather():
 
@@ -496,10 +568,34 @@ def get_weather():
             error
         )
 
-        return jsonify({
-            "status": "error",
-            "message": "Weather data is temporarily unavailable."
-        }), 503
+        try:
+            weather_result = fetch_met_weather(
+                location_key,
+                location
+            )
+        except (
+            requests.RequestException,
+            KeyError,
+            TypeError,
+            ValueError
+        ) as fallback_error:
+
+            app.logger.error(
+                "MET weather fallback failed for %s: %s",
+                location_key,
+                fallback_error
+            )
+
+            return jsonify({
+                "status": "error",
+                "message": "Weather data is temporarily unavailable."
+            }), 503
+
+        weather_cache["location"] = location_key
+        weather_cache["data"] = weather_result
+        weather_cache["updated_at"] = current_time
+
+        return jsonify(weather_result)
 
 
 
