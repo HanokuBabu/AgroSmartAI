@@ -391,6 +391,14 @@ async function loadWeather() {
                 : "--%"
         );
 
+        // Wind speed
+        display(
+            "weatherWindSpeed",
+            data.wind_speed != null
+                ? `${data.wind_speed} km/h`
+                : "-- km/h"
+        );
+
         // Current rainfall
         display(
             "currentRainfall",

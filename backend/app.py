@@ -420,6 +420,10 @@ def fetch_met_weather(location_key, location):
         "location_key": location_key,
         "temperature": current["air_temperature"],
         "humidity": current["relative_humidity"],
+        "wind_speed": round(
+            current["wind_speed"] * 3.6,
+            1
+        ),
         "current_rainfall": current_rainfall,
         "current_precipitation": current_rainfall,
         "weather_code": (
@@ -522,6 +526,8 @@ def get_weather():
             "temperature": current["temperature_2m"],
 
             "humidity": current["relative_humidity_2m"],
+
+            "wind_speed": current["wind_speed_10m"],
 
             "current_rainfall": current["rain"],
 
