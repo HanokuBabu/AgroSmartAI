@@ -488,7 +488,13 @@ def get_weather():
         KeyError,
         TypeError,
         ValueError
-    ):
+    ) as error:
+
+        app.logger.error(
+            "Weather request failed for %s: %s",
+            location_key,
+            error
+        )
 
         return jsonify({
             "status": "error",
