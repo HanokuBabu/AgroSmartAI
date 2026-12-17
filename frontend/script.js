@@ -31,6 +31,13 @@ function display(id, value) {
     }
 }
 
+function displayCropProfile(cropName, stageName) {
+    const profile = `${cropName} | ${stageName}`;
+
+    display("cropInfo", profile);
+    display("activeCropProfile", profile);
+}
+
 // ==========================================
 // MANUAL PUMP BUTTON
 // ==========================================
@@ -117,10 +124,7 @@ async function updateConfiguration() {
 
 // Crop and stage selection
 function updateCrop() {
-    display(
-        "cropInfo",
-        `${crop.value} | ${stage.value}`
-    );
+    displayCropProfile(crop.value, stage.value);
 
     updateConfiguration();
 }
@@ -428,7 +432,7 @@ async function loadWeather() {
 
         display(
             "weatherStatus",
-            "● Weather service connected | Source: " +
+            "Weather service connected | Source: " +
             (data.source || "Weather API")
         );
 
@@ -450,7 +454,7 @@ async function loadWeather() {
             refreshWeatherBtn.disabled = false;
 
             refreshWeatherBtn.textContent =
-                "🔄 Refresh Weather";
+                "Refresh weather";
         }
     }
 }
@@ -486,10 +490,7 @@ async function updateDashboard() {
         currentPump = data.pump;
 
         // Backend status
-        display(
-            "backendStatus",
-            "● Backend Online"
-        );
+        display("backendStatus", "Backend online");
 
         // Soil moisture
         if (data.soil_moisture === null) {
@@ -537,10 +538,7 @@ async function updateDashboard() {
             stage.value = data.stage;
         }
 
-        display(
-            "cropInfo",
-            `${data.crop} | ${data.stage}`
-        );
+        displayCropProfile(data.crop, data.stage);
 
         // Irrigation thresholds
         display(
@@ -564,10 +562,7 @@ async function updateDashboard() {
 
         backendOnline = false;
 
-        display(
-            "backendStatus",
-            "● Backend Offline"
-        );
+        display("backendStatus", "Backend offline");
 
         display(
             "sensorStatus",
@@ -735,7 +730,7 @@ async function runIrrigationSimulation() {
 
     } finally {
         runSimulationBtn.disabled = false;
-        runSimulationBtn.textContent = "🧠 Run AI Simulation";
+        runSimulationBtn.textContent = "Run AI simulation";
     }
 }
 
@@ -863,14 +858,14 @@ function updateCropComparisonChart(results) {
 
             datasets: [
                 {
-                    label: "Start Threshold (%)",
+                    label: "Start threshold (%)",
                     data: startThresholds,
-                    backgroundColor: "rgba(54, 162, 235, 0.7)"
+                    backgroundColor: "#2f6f4e"
                 },
                 {
-                    label: "Stop Threshold (%)",
+                    label: "Stop threshold (%)",
                     data: stopThresholds,
-                    backgroundColor: "rgba(75, 192, 120, 0.7)"
+                    backgroundColor: "#9daf9f"
                 }
             ]
         },
@@ -885,7 +880,7 @@ function updateCropComparisonChart(results) {
                 },
                 title: {
                     display: true,
-                    text: "Crop-wise Irrigation Thresholds"
+                    text: "Crop-wise irrigation thresholds"
                 }
             },
 
