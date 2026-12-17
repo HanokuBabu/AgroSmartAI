@@ -144,15 +144,28 @@ def get_irrigation_recommendation(
             if expected_rainfall is not None:
                 expected_rainfall = float(expected_rainfall)
 
-            if (
+            probability_valid = (
                 rain_probability is not None
-                and expected_rainfall is not None
                 and 0 <= rain_probability <= 100
+            )
+
+            rainfall_valid = (
+                expected_rainfall is not None
                 and expected_rainfall >= 0
-            ):
+            )
+
+            if probability_valid or rainfall_valid:
                 result["weather_status"] = "AVAILABLE"
-                result["rain_probability_24h"] = rain_probability
-                result["expected_rainfall_24h"] = expected_rainfall
+
+                if probability_valid:
+                    result["rain_probability_24h"] = (
+                        rain_probability
+                    )
+
+                if rainfall_valid:
+                    result["expected_rainfall_24h"] = (
+                        expected_rainfall
+                    )
 
         except (TypeError, ValueError):
             pass
@@ -162,6 +175,8 @@ def get_irrigation_recommendation(
 
         rain_expected = (
             result["weather_status"] == "AVAILABLE"
+            and rain_probability is not None
+            and expected_rainfall is not None
             and rain_probability >= RAIN_PROBABILITY_LIMIT
             and expected_rainfall >= EXPECTED_RAINFALL_LIMIT
         )
