@@ -766,6 +766,7 @@ def get_weather():
         "current": (
             "temperature_2m,"
             "relative_humidity_2m,"
+            "wind_speed_10m,"
             "precipitation,"
             "rain,"
             "weather_code"
