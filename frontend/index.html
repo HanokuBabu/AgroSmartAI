@@ -116,7 +116,15 @@
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h10v12H5z"></path><path d="M15 9h3l3 3v6h-6"></path><circle cx="8" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>
                         </div>
                         <strong id="pump" class="metric-value">OFF</strong>
-                        <p id="pumpStatus">Software simulation</p>
+                        <p id="pumpStatus">Waiting for ESP32</p>
+                    </article>
+
+                    <article class="metric-card">
+                        <div class="metric-label">
+                            <span>Pump runtime</span>
+                        </div>
+                        <strong id="pumpRuntime" class="metric-value metric-value-small">-- sec</strong>
+                        <p id="pumpRuntimeStatus">ESP32 runtime</p>
                     </article>
 
                     <article class="metric-card">
@@ -143,6 +151,22 @@
                         </div>
                         <strong id="safetyStatus" class="metric-value metric-value-small">--</strong>
                         <p>Float switch and rain sensor</p>
+                    </article>
+
+                    <article class="metric-card">
+                        <div class="metric-label">
+                            <span>Rain analog</span>
+                        </div>
+                        <strong id="rainAnalog" class="metric-value metric-value-small">--</strong>
+                        <p>ESP32 rain sensor ADC</p>
+                    </article>
+
+                    <article class="metric-card">
+                        <div class="metric-label">
+                            <span>ESP32 telemetry</span>
+                        </div>
+                        <strong id="deviceId" class="metric-value metric-value-small">--</strong>
+                        <p id="telemetryTimestamp">Waiting for data</p>
                     </article>
                 </div>
 
@@ -511,6 +535,6 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="script.js?v=f69e95d"></script>
+    <script src="script.js?v=telemetry-v1"></script>
 </body>
 </html>

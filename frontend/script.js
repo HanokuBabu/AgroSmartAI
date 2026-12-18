@@ -619,6 +619,27 @@ async function updateDashboard() {
         );
 
         display(
+            "pumpStatus",
+            data.pump_running
+                ? "ESP32 reports pump running"
+                : "ESP32 reports pump stopped"
+        );
+
+        display(
+            "pumpRuntime",
+            data.pump_runtime_sec != null
+                ? `${Number(data.pump_runtime_sec).toFixed(0)} sec`
+                : "-- sec"
+        );
+
+        display(
+            "pumpRuntimeStatus",
+            data.pump_running
+                ? "Current pump run time"
+                : "Last reported run time"
+        );
+
+        display(
             "endMoisture",
             data.soil_moisture_end != null
                 ? Number(data.soil_moisture_end).toFixed(1) + "%"
@@ -647,6 +668,27 @@ async function updateDashboard() {
             data.rain_detected ? "Rain" : "No rain"
         );
         display("safetyStatus", safetyParts.join(" | "));
+
+        display(
+            "rainAnalog",
+            data.rain_analog != null
+                ? String(data.rain_analog)
+                : "--"
+        );
+
+        display(
+            "deviceId",
+            data.device_id || "--"
+        );
+
+        display(
+            "telemetryTimestamp",
+            data.telemetry_timestamp
+                ? `ESP32 time: ${new Date(
+                    Number(data.telemetry_timestamp)
+                ).toLocaleString()}`
+                : "Waiting for telemetry"
+        );
 
         // Pump and mode
         display("pump", currentPump);

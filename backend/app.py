@@ -33,6 +33,9 @@ system_config = {
     "pump_running": False,
     "pump_runtime_sec": 0.0,
     "pump_reason": "Waiting for sensor data",
+    "device_id": None,
+    "telemetry_timestamp": None,
+    "rain_analog": None,
     "soil_moisture": None,
     "soil_moisture_start": None,
     "soil_moisture_end": None,
@@ -303,6 +306,17 @@ def apply_sensor_payload(data):
     ):
         raise ValueError("Humidity must be between 0 and 100.")
 
+    rain_analog = data.get("rain_analog")
+    if (
+        rain_analog is not None
+        and (
+            isinstance(rain_analog, bool)
+            or not isinstance(rain_analog, (int, float))
+            or not 0 <= rain_analog <= 4095
+        )
+    ):
+        raise ValueError("Rain analog value must be between 0 and 4095.")
+
     bool_fields = [
         "ir_theft_1",
         "ir_theft_2",
@@ -334,6 +348,11 @@ def apply_sensor_payload(data):
     system_config["humidity"] = (
         float(humidity)
         if humidity is not None and humidity > -999
+        else None
+    )
+    system_config["rain_analog"] = (
+        int(rain_analog)
+        if rain_analog is not None
         else None
     )
 
@@ -430,6 +449,16 @@ def update_irrigation_data():
             "error": "device_id must be a non-empty string."
         }), 400
 
+    timestamp = data.get("timestamp")
+    if (
+        isinstance(timestamp, bool)
+        or not isinstance(timestamp, (int, float))
+        or timestamp < 0
+    ):
+        return jsonify({
+            "error": "timestamp must be a non-negative number."
+        }), 400
+
     mode = data.get("mode")
     if mode not in ["STANDARD", "AQUACULTURE"]:
         return jsonify({
@@ -466,7 +495,8 @@ def update_irrigation_data():
         "ir_theft_1": sensors.get("ir_sensor_1"),
         "ir_theft_2": sensors.get("ir_sensor_2"),
         "float_switch_dry": sensors.get("float_switch_dry"),
-        "rain_detected": sensors.get("rain_detected")
+        "rain_detected": sensors.get("rain_detected"),
+        "rain_analog": sensors.get("rain_analog")
     }
 
     try:
@@ -478,6 +508,8 @@ def update_irrigation_data():
         "POND" if mode == "AQUACULTURE" else "FIELD"
     )
     automatic_irrigation_control()
+    system_config["device_id"] = device_id
+    system_config["telemetry_timestamp"] = float(timestamp)
 
     if pump is not None:
         system_config["pump_running"] = running
