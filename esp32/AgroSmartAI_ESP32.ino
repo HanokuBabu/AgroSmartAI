@@ -23,7 +23,7 @@ const int DHT_PIN = 19;
 const int FLOAT_SWITCH_PIN = 25;
 const int RAIN_PIN = 33;
 
-const unsigned long SENSOR_INTERVAL_MS = 20000;
+const unsigned long SENSOR_INTERVAL_MS = 1000;
 const unsigned long STATUS_INTERVAL_MS = 2000;
 const unsigned long WIFI_RETRY_MS = 10000;
 const unsigned long WIFI_WATCHDOG_MS = 30000;

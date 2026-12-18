@@ -797,10 +797,10 @@ async function initializeDashboard() {
         loadWeather()
     ]);
 
-    // Dashboard refresh every 3 seconds
+    // Hardware dashboard refresh every second
     setInterval(
         updateDashboard,
-        3000
+        1000
     );
 
     // Weather refresh every 10 minutes
