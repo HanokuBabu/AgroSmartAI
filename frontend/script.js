@@ -76,26 +76,26 @@ function updateModeButtons() {
         );
     }
 
-    function updatePurposeButtons() {
-        if (fieldPurposeBtn) {
-            fieldPurposeBtn.classList.toggle(
-                "active",
-                currentPumpPurpose === "FIELD"
-            );
-        }
-
-        if (pondPurposeBtn) {
-            pondPurposeBtn.classList.toggle(
-                "active",
-                currentPumpPurpose === "POND"
-            );
-        }
-    }
-
     if (manualBtn) {
         manualBtn.classList.toggle(
             "active",
             currentMode === "MANUAL"
+        );
+    }
+}
+
+function updatePurposeButtons() {
+    if (fieldPurposeBtn) {
+        fieldPurposeBtn.classList.toggle(
+            "active",
+            currentPumpPurpose === "FIELD"
+        );
+    }
+
+    if (pondPurposeBtn) {
+        pondPurposeBtn.classList.toggle(
+            "active",
+            currentPumpPurpose === "POND"
         );
     }
 }
@@ -184,41 +184,6 @@ async function setMode(mode) {
             );
         }
 
-        async function setPumpPurpose(purpose) {
-            try {
-                const response = await fetch(`${API}/api/config`, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        pump_purpose: purpose
-                    })
-                });
-
-                const data = await response.json();
-
-                if (!response.ok) {
-                    throw new Error(data.error || "Pump purpose update failed");
-                }
-
-                currentPumpPurpose = data.configuration.pump_purpose;
-                currentPump = data.configuration.pump;
-                updatePurposeButtons();
-                display("pump", currentPump);
-                display(
-                    "controlMessage",
-                    currentPumpPurpose === "FIELD"
-                        ? "Field irrigation selected."
-                        : "Pond refill selected."
-                );
-                await updateDashboard();
-            } catch (error) {
-                display("controlMessage", error.message);
-                console.error("Pump purpose error:", error);
-            }
-        }
-
         currentMode = data.configuration.mode;
         currentPump = data.configuration.pump;
 
@@ -239,6 +204,41 @@ async function setMode(mode) {
     } catch (error) {
         display("controlMessage", error.message);
         console.error("Mode error:", error);
+    }
+}
+
+async function setPumpPurpose(purpose) {
+    try {
+        const response = await fetch(`${API}/api/config`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                pump_purpose: purpose
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Pump purpose update failed");
+        }
+
+        currentPumpPurpose = data.configuration.pump_purpose;
+        currentPump = data.configuration.pump;
+        updatePurposeButtons();
+        display("pump", currentPump);
+        display(
+            "controlMessage",
+            currentPumpPurpose === "FIELD"
+                ? "Field irrigation selected."
+                : "Pond refill selected."
+        );
+        await updateDashboard();
+    } catch (error) {
+        display("controlMessage", error.message);
+        console.error("Pump purpose error:", error);
     }
 }
 
