@@ -619,6 +619,12 @@ async function updateDashboard() {
         );
 
         display(
+            "theftStatusDetail",
+            `IR1 ${data.ir_theft_1 ? "ALARM" : "Clear"} | ` +
+            `IR2 ${data.ir_theft_2 ? "ALARM" : "Clear"}`
+        );
+
+        display(
             "pumpStatus",
             data.pump_running
                 ? "ESP32 reports pump running"
