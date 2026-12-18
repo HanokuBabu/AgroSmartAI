@@ -30,6 +30,8 @@ system_config = {
     "mode": "AUTOMATIC",
     "pump_purpose": "FIELD",
     "pump": "OFF",
+    "pump_running": False,
+    "pump_runtime_sec": 0.0,
     "pump_reason": "Waiting for sensor data",
     "soil_moisture": None,
     "soil_moisture_start": None,
@@ -245,23 +247,7 @@ def update_config():
     })
 
 
-# ==========================================
-# RECEIVE ESP32 SENSOR DATA
-# ==========================================
-
-@app.route("/api/sensor", methods=["POST"])
-def update_sensor():
-
-    data = request.get_json(silent=True) or {}
-
-    expected_api_key = os.getenv("ESP32_API_KEY")
-    if expected_api_key:
-        supplied_api_key = request.headers.get("X-ESP32-Key", "")
-        if not hmac.compare_digest(supplied_api_key, expected_api_key):
-            return jsonify({
-                "error": "Invalid ESP32 API key."
-            }), 401
-
+def apply_sensor_payload(data):
     start_moisture = data.get("soil_moisture_start")
     if start_moisture is None:
         start_moisture = data.get("soil_moisture")
@@ -271,9 +257,7 @@ def update_sensor():
         or not isinstance(start_moisture, (int, float))
         or not 0 <= start_moisture <= 100
     ):
-        return jsonify({
-            "error": "Start moisture must be between 0 and 100."
-        }), 400
+        raise ValueError("Start moisture must be between 0 and 100.")
 
     end_moisture = data.get("soil_moisture_end")
     if (
@@ -284,9 +268,7 @@ def update_sensor():
             or not 0 <= end_moisture <= 100
         )
     ):
-        return jsonify({
-            "error": "End moisture must be between 0 and 100."
-        }), 400
+        raise ValueError("End moisture must be between 0 and 100.")
 
     pond_level = data.get("pond_water_level")
     if (
@@ -297,9 +279,7 @@ def update_sensor():
             or not -1 <= pond_level <= 100
         )
     ):
-        return jsonify({
-            "error": "Pond water level must be between 0 and 100."
-        }), 400
+        raise ValueError("Pond water level must be between 0 and 100.")
 
     temperature = data.get("temperature")
     if (
@@ -310,9 +290,7 @@ def update_sensor():
             or not -999 <= temperature <= 100
         )
     ):
-        return jsonify({
-            "error": "Temperature is outside the supported range."
-        }), 400
+        raise ValueError("Temperature is outside the supported range.")
 
     humidity = data.get("humidity")
     if (
@@ -323,9 +301,7 @@ def update_sensor():
             or not -999 <= humidity <= 100
         )
     ):
-        return jsonify({
-            "error": "Humidity must be between 0 and 100."
-        }), 400
+        raise ValueError("Humidity must be between 0 and 100.")
 
     bool_fields = [
         "ir_theft_1",
@@ -336,9 +312,7 @@ def update_sensor():
 
     for field in bool_fields:
         if field in data and not isinstance(data[field], bool):
-            return jsonify({
-                "error": f"{field} must be a boolean."
-            }), 400
+            raise ValueError(f"{field} must be a boolean.")
 
     system_config["soil_moisture"] = float(start_moisture)
     system_config["soil_moisture_start"] = float(start_moisture)
@@ -371,9 +345,7 @@ def update_sensor():
 
     if "ir_theft" in data:
         if not isinstance(data["ir_theft"], bool):
-            return jsonify({
-                "error": "ir_theft must be a boolean."
-            }), 400
+            raise ValueError("ir_theft must be a boolean.")
 
         system_config["ir_theft_1"] = data["ir_theft"]
         system_config["ir_theft_2"] = data["ir_theft"]
@@ -394,12 +366,128 @@ def update_sensor():
 
     automatic_irrigation_control()
 
+
+# ==========================================
+# RECEIVE ESP32 SENSOR DATA
+# ==========================================
+
+@app.route("/api/sensor", methods=["POST"])
+def update_sensor():
+
+    data = request.get_json(silent=True) or {}
+
+    expected_api_key = os.getenv("ESP32_API_KEY")
+    if expected_api_key:
+        supplied_api_key = request.headers.get("X-ESP32-Key", "")
+        if not hmac.compare_digest(supplied_api_key, expected_api_key):
+            return jsonify({
+                "error": "Invalid ESP32 API key."
+            }), 401
+
+    try:
+        apply_sensor_payload(data)
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
     return jsonify({
         "message": "Sensor reading received",
         "soil_moisture_start": system_config["soil_moisture_start"],
         "soil_moisture_end": system_config["soil_moisture_end"],
         "pond_water_level": system_config["pond_water_level"],
         "pump": system_config["pump"]
+    })
+
+
+@app.route("/api/irrigation/data", methods=["POST"])
+def update_irrigation_data():
+
+    data = request.get_json(silent=True) or {}
+
+    expected_api_key = os.getenv("ESP32_API_KEY")
+    if expected_api_key:
+        supplied_api_key = request.headers.get("X-ESP32-Key", "")
+        if not hmac.compare_digest(supplied_api_key, expected_api_key):
+            return jsonify({
+                "error": "Invalid ESP32 API key."
+            }), 401
+
+    sensors = data.get("sensors")
+    pump = data.get("pump")
+
+    if not isinstance(sensors, dict):
+        return jsonify({
+            "error": "sensors must be an object."
+        }), 400
+
+    if pump is not None and not isinstance(pump, dict):
+        return jsonify({
+            "error": "pump must be an object."
+        }), 400
+
+    device_id = data.get("device_id")
+    if not isinstance(device_id, str) or not device_id.strip():
+        return jsonify({
+            "error": "device_id must be a non-empty string."
+        }), 400
+
+    mode = data.get("mode")
+    if mode not in ["STANDARD", "AQUACULTURE"]:
+        return jsonify({
+            "error": "mode must be STANDARD or AQUACULTURE."
+        }), 400
+
+    running = None
+    runtime = None
+
+    if pump is not None:
+        running = pump.get("running")
+        runtime = pump.get("runtime_sec")
+
+        if not isinstance(running, bool):
+            return jsonify({
+                "error": "pump.running must be a boolean."
+            }), 400
+
+        if (
+            isinstance(runtime, bool)
+            or not isinstance(runtime, (int, float))
+            or runtime < 0
+        ):
+            return jsonify({
+                "error": "pump.runtime_sec must be a non-negative number."
+            }), 400
+
+    transformed = {
+        "soil_moisture_start": sensors.get("soil_moisture_1_pct"),
+        "soil_moisture_end": sensors.get("soil_moisture_2_pct"),
+        "pond_water_level": sensors.get("pond_level_pct"),
+        "temperature": sensors.get("temperature_c"),
+        "humidity": sensors.get("humidity_pct"),
+        "ir_theft_1": sensors.get("ir_sensor_1"),
+        "ir_theft_2": sensors.get("ir_sensor_2"),
+        "float_switch_dry": sensors.get("float_switch_dry"),
+        "rain_detected": sensors.get("rain_detected")
+    }
+
+    try:
+        apply_sensor_payload(transformed)
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+    system_config["pump_purpose"] = (
+        "POND" if mode == "AQUACULTURE" else "FIELD"
+    )
+    automatic_irrigation_control()
+
+    if pump is not None:
+        system_config["pump_running"] = running
+        system_config["pump_runtime_sec"] = float(runtime)
+
+    return jsonify({
+        "message": "Irrigation data received",
+        "device_id": data.get("device_id"),
+        "pump": system_config["pump"],
+        "pump_purpose": system_config["pump_purpose"]
     })
 
 
