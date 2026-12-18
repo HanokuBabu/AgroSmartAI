@@ -11,6 +11,8 @@ const stage = document.getElementById("stage");
 
 const autoBtn = document.getElementById("autoBtn");
 const manualBtn = document.getElementById("manualBtn");
+const fieldPurposeBtn = document.getElementById("fieldPurposeBtn");
+const pondPurposeBtn = document.getElementById("pondPurposeBtn");
 const pumpBtn = document.getElementById("pumpBtn");
 const refreshWeatherBtn = document.getElementById("refreshWeatherBtn");
 const weatherLocationSelect =
@@ -18,6 +20,7 @@ const weatherLocationSelect =
 
 // Current system state
 let currentMode = "AUTOMATIC";
+let currentPumpPurpose = "FIELD";
 let currentPump = "OFF";
 let backendOnline = false;
 
@@ -71,6 +74,22 @@ function updateModeButtons() {
             "active",
             currentMode === "AUTOMATIC"
         );
+    }
+
+    function updatePurposeButtons() {
+        if (fieldPurposeBtn) {
+            fieldPurposeBtn.classList.toggle(
+                "active",
+                currentPumpPurpose === "FIELD"
+            );
+        }
+
+        if (pondPurposeBtn) {
+            pondPurposeBtn.classList.toggle(
+                "active",
+                currentPumpPurpose === "POND"
+            );
+        }
     }
 
     if (manualBtn) {
@@ -165,6 +184,41 @@ async function setMode(mode) {
             );
         }
 
+        async function setPumpPurpose(purpose) {
+            try {
+                const response = await fetch(`${API}/api/config`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        pump_purpose: purpose
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || "Pump purpose update failed");
+                }
+
+                currentPumpPurpose = data.configuration.pump_purpose;
+                currentPump = data.configuration.pump;
+                updatePurposeButtons();
+                display("pump", currentPump);
+                display(
+                    "controlMessage",
+                    currentPumpPurpose === "FIELD"
+                        ? "Field irrigation selected."
+                        : "Pond refill selected."
+                );
+                await updateDashboard();
+            } catch (error) {
+                display("controlMessage", error.message);
+                console.error("Pump purpose error:", error);
+            }
+        }
+
         currentMode = data.configuration.mode;
         currentPump = data.configuration.pump;
 
@@ -200,6 +254,20 @@ if (manualBtn) {
     manualBtn.addEventListener(
         "click",
         () => setMode("MANUAL")
+    );
+}
+
+if (fieldPurposeBtn) {
+    fieldPurposeBtn.addEventListener(
+        "click",
+        () => setPumpPurpose("FIELD")
+    );
+}
+
+if (pondPurposeBtn) {
+    pondPurposeBtn.addEventListener(
+        "click",
+        () => setPumpPurpose("POND")
     );
 }
 
@@ -512,6 +580,7 @@ async function updateDashboard() {
         backendOnline = true;
 
         currentMode = data.mode;
+        currentPumpPurpose = data.pump_purpose;
         currentPump = data.pump;
 
         // Backend status
@@ -549,6 +618,36 @@ async function updateDashboard() {
             data.theft_detected ? "ALARM - Object detected" : "Clear"
         );
 
+        display(
+            "endMoisture",
+            data.soil_moisture_end != null
+                ? Number(data.soil_moisture_end).toFixed(1) + "%"
+                : "--%"
+        );
+
+        display(
+            "pondLevel",
+            data.pond_water_level != null
+                ? Number(data.pond_water_level).toFixed(1) + "%"
+                : "--%"
+        );
+
+        display(
+            "dhtReading",
+            data.temperature != null && data.humidity != null
+                ? `${Number(data.temperature).toFixed(1)}°C / ${Number(data.humidity).toFixed(1)}%`
+                : "-- / --"
+        );
+
+        const safetyParts = [];
+        safetyParts.push(
+            data.float_switch_dry ? "Borewell dry" : "Borewell OK"
+        );
+        safetyParts.push(
+            data.rain_detected ? "Rain" : "No rain"
+        );
+        display("safetyStatus", safetyParts.join(" | "));
+
         // Pump and mode
         display("pump", currentPump);
         display("mode", currentMode);
@@ -578,6 +677,7 @@ async function updateDashboard() {
 
         // Update controls
         updateModeButtons();
+        updatePurposeButtons();
         updatePumpButton();
 
         // AI recommendation

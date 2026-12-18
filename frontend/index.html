@@ -79,11 +79,35 @@
                 <div class="metric-grid">
                     <article class="metric-card metric-card-primary">
                         <div class="metric-label">
-                            <span>Soil moisture</span>
+                            <span>Field start moisture</span>
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2S5 9 5 14a7 7 0 0 0 14 0c0-5-7-12-7-12Z"></path></svg>
                         </div>
                         <strong id="moisture" class="metric-value">--%</strong>
                         <p id="sensorStatus">Waiting for ESP32</p>
+                    </article>
+
+                    <article class="metric-card">
+                        <div class="metric-label">
+                            <span>Field end moisture</span>
+                        </div>
+                        <strong id="endMoisture" class="metric-value">--%</strong>
+                        <p>End-area soil sensor</p>
+                    </article>
+
+                    <article class="metric-card">
+                        <div class="metric-label">
+                            <span>Pond water level</span>
+                        </div>
+                        <strong id="pondLevel" class="metric-value">--%</strong>
+                        <p>Ultrasonic sensor</p>
+                    </article>
+
+                    <article class="metric-card">
+                        <div class="metric-label">
+                            <span>Temperature / humidity</span>
+                        </div>
+                        <strong id="dhtReading" class="metric-value metric-value-small">-- / --</strong>
+                        <p>DHT11 sensor</p>
                     </article>
 
                     <article class="metric-card">
@@ -111,6 +135,14 @@
                         </div>
                         <strong id="theftStatus" class="metric-value metric-value-small">Clear</strong>
                         <p id="theftStatusDetail">IR sensor monitoring</p>
+                    </article>
+
+                    <article class="metric-card">
+                        <div class="metric-label">
+                            <span>Borewell / rain</span>
+                        </div>
+                        <strong id="safetyStatus" class="metric-value metric-value-small">--</strong>
+                        <p>Float switch and rain sensor</p>
                     </article>
                 </div>
 
@@ -207,6 +239,11 @@
                             <button id="manualBtn" type="button">Manual</button>
                         </div>
 
+                        <div class="segmented-control purpose-control" role="group" aria-label="Pump purpose">
+                            <button id="fieldPurposeBtn" class="active" type="button">Field irrigation</button>
+                            <button id="pondPurposeBtn" type="button">Pond refill</button>
+                        </div>
+
                         <div class="control-readout">
                             <span>Selected mode</span>
                             <strong id="selectedMode">AUTOMATIC</strong>
@@ -218,7 +255,7 @@
                             Turn pump on
                         </button>
                         <p class="note">Manual control is available only in Manual mode.</p>
-                        <p class="note">Pump commands are software simulations. Physical hardware activation is disabled.</p>
+                        <p class="note">Select the pump purpose before using automatic or manual control.</p>
                     </article>
 
                     <article class="panel threshold-panel">

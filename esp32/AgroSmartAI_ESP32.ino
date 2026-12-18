@@ -1,32 +1,37 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
+#include <DHT.h>
 
 const char* WIFI_SSID = "YOUR_WIFI_SSID";
 const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
 const char* SERVER_URL =
     "https://agrosmartai-kf4x.onrender.com";
-const char* ESP32_API_KEY = "";  // Optional: set ESP32_API_KEY in Render too
+const char* ESP32_API_KEY = "";
 
-const int MOISTURE_PIN = 34;
+const int SOIL_START_PIN = 34;
+const int SOIL_END_PIN = 35;
+const int IR_1_PIN = 27;
+const int IR_2_PIN = 14;
 const int RELAY_PIN = 26;
-const int IR_PIN = 27;
-const int BUTTON_PIN = 25;
 const int BUZZER_PIN = 18;
+const int ULTRASONIC_TRIG_PIN = 5;
+const int ULTRASONIC_ECHO_PIN = 4;
+const int DHT_PIN = 19;
+const int FLOAT_SWITCH_PIN = 25;
+const int RAIN_PIN = 33;
 
 const unsigned long SENSOR_INTERVAL_MS = 10000;
 const unsigned long STATUS_INTERVAL_MS = 2000;
-const unsigned long BUTTON_DEBOUNCE_MS = 50;
 
-// Calibration values for a capacitive soil sensor.
 const int ADC_DRY = 4095;
 const int ADC_WET = 1400;
+const float TANK_HEIGHT_CM = 100.0;
+
+DHT dht(DHT_PIN, DHT11);
 
 unsigned long lastSensorSendAt = 0;
 unsigned long lastStatusReadAt = 0;
-unsigned long lastButtonChangeAt = 0;
-int lastButtonReading = HIGH;
-int stableButtonState = HIGH;
 String lastPumpState = "OFF";
 String lastMode = "AUTOMATIC";
 
@@ -52,13 +57,13 @@ void addApiHeaders(HTTPClient& http) {
     }
 }
 
-float readSoilMoisture() {
+float readMoisture(int pin) {
     const int sampleCount = 20;
     long total = 0;
 
     for (int i = 0; i < sampleCount; i++) {
-        total += analogRead(MOISTURE_PIN);
-        delay(10);
+        total += analogRead(pin);
+        delay(5);
     }
 
     int adcValue = total / sampleCount;
@@ -66,7 +71,43 @@ float readSoilMoisture() {
     return static_cast<float>(constrain(moisture, 0, 100));
 }
 
-bool sendSensorData(float moisture, bool theftDetected) {
+float readPondLevel() {
+    digitalWrite(ULTRASONIC_TRIG_PIN, LOW);
+    delayMicroseconds(2);
+    digitalWrite(ULTRASONIC_TRIG_PIN, HIGH);
+    delayMicroseconds(10);
+    digitalWrite(ULTRASONIC_TRIG_PIN, LOW);
+
+    long duration = pulseIn(
+        ULTRASONIC_ECHO_PIN,
+        HIGH,
+        30000
+    );
+
+    if (duration == 0) {
+        return -1.0;
+    }
+
+    float distanceCm = duration * 0.0343 / 2.0;
+    float level = (
+        (TANK_HEIGHT_CM - distanceCm)
+        / TANK_HEIGHT_CM
+    ) * 100.0;
+
+    return constrain(level, 0.0, 100.0);
+}
+
+bool sendSensorData(
+    float startMoisture,
+    float endMoisture,
+    float pondLevel,
+    float temperature,
+    float humidity,
+    bool ir1Detected,
+    bool ir2Detected,
+    bool rainDetected,
+    bool floatSwitchDry
+) {
     if (WiFi.status() != WL_CONNECTED) {
         connectToWiFi();
     }
@@ -75,26 +116,43 @@ bool sendSensorData(float moisture, bool theftDetected) {
     client.setInsecure();
     HTTPClient http;
 
-    String url = String(SERVER_URL) + "/api/sensor";
-    http.begin(client, url);
+    http.begin(
+        client,
+        String(SERVER_URL) + "/api/sensor"
+    );
     addApiHeaders(http);
 
-    char payload[220];
+    char payload[420];
     snprintf(
         payload,
         sizeof(payload),
-        "{\"soil_moisture\":%.1f,\"ir_theft\":%s,\"local_button\":\"%s\"}",
-        moisture,
-        theftDetected ? "true" : "false",
-        stableButtonState == LOW ? "PRESSED" : "RELEASED"
+        "{\"soil_moisture_start\":%.1f,"
+        "\"soil_moisture_end\":%.1f,"
+        "\"pond_water_level\":%.1f,"
+        "\"temperature\":%.1f,"
+        "\"humidity\":%.1f,"
+        "\"ir_theft_1\":%s,"
+        "\"ir_theft_2\":%s,"
+        "\"rain_detected\":%s,"
+        "\"float_switch_dry\":%s}",
+        startMoisture,
+        endMoisture,
+        pondLevel,
+        temperature,
+        humidity,
+        ir1Detected ? "true" : "false",
+        ir2Detected ? "true" : "false",
+        rainDetected ? "true" : "false",
+        floatSwitchDry ? "true" : "false"
     );
 
     int statusCode = http.POST(payload);
     Serial.printf(
-        "Sent moisture %.1f%%, theft %s; response: %d\n",
-        moisture,
-        theftDetected ? "true" : "false",
-        statusCode
+        "Sensor POST: %d, start %.1f%%, end %.1f%%, pond %.1f%%\n",
+        statusCode,
+        startMoisture,
+        endMoisture,
+        pondLevel
     );
     http.end();
 
@@ -118,8 +176,10 @@ bool readServerStatus() {
     client.setInsecure();
     HTTPClient http;
 
-    String url = String(SERVER_URL) + "/api/status";
-    http.begin(client, url);
+    http.begin(
+        client,
+        String(SERVER_URL) + "/api/status"
+    );
 
     int statusCode = http.GET();
     if (statusCode != 200) {
@@ -132,11 +192,13 @@ bool readServerStatus() {
 
     int pumpIndex = response.indexOf("\"pump\":\"");
     int modeIndex = response.indexOf("\"mode\":\"");
+
     if (pumpIndex >= 0) {
         int valueStart = pumpIndex + 8;
         int valueEnd = response.indexOf('"', valueStart);
         lastPumpState = response.substring(valueStart, valueEnd);
     }
+
     if (modeIndex >= 0) {
         int valueStart = modeIndex + 8;
         int valueEnd = response.indexOf('"', valueStart);
@@ -147,68 +209,22 @@ bool readServerStatus() {
     return true;
 }
 
-bool toggleManualPump() {
-    if (WiFi.status() != WL_CONNECTED) {
-        connectToWiFi();
-    }
-
-    WiFiClientSecure client;
-    client.setInsecure();
-    HTTPClient http;
-
-    String url = String(SERVER_URL) + "/api/manual-pump";
-    http.begin(client, url);
-    addApiHeaders(http);
-
-    String nextPump = lastPumpState == "ON" ? "OFF" : "ON";
-    String payload = "{\"pump\":\"" + nextPump + "\"}";
-    int statusCode = http.POST(payload);
-
-    if (statusCode == 200) {
-        lastPumpState = nextPump;
-        setRelay(lastPumpState == "ON");
-        Serial.println("Local button toggled pump " + nextPump);
-    } else {
-        Serial.printf(
-            "Pump toggle denied or failed. response: %d\n",
-            statusCode
-        );
-    }
-
-    http.end();
-    return statusCode == 200;
-}
-
-void handleLocalButton() {
-    int reading = digitalRead(BUTTON_PIN);
-
-    if (reading != lastButtonReading) {
-        lastButtonChangeAt = millis();
-        lastButtonReading = reading;
-    }
-
-    if (
-        millis() - lastButtonChangeAt > BUTTON_DEBOUNCE_MS
-        && reading != stableButtonState
-    ) {
-        stableButtonState = reading;
-
-        if (stableButtonState == LOW && lastMode == "MANUAL") {
-            toggleManualPump();
-        }
-    }
-}
-
 void setup() {
     Serial.begin(115200);
     analogReadResolution(12);
 
-    pinMode(MOISTURE_PIN, INPUT);
+    pinMode(SOIL_START_PIN, INPUT);
+    pinMode(SOIL_END_PIN, INPUT);
+    pinMode(IR_1_PIN, INPUT);
+    pinMode(IR_2_PIN, INPUT);
     pinMode(RELAY_PIN, OUTPUT);
-    pinMode(IR_PIN, INPUT);
-    pinMode(BUTTON_PIN, INPUT_PULLUP);
     pinMode(BUZZER_PIN, OUTPUT);
+    pinMode(ULTRASONIC_TRIG_PIN, OUTPUT);
+    pinMode(ULTRASONIC_ECHO_PIN, INPUT);
+    pinMode(FLOAT_SWITCH_PIN, INPUT_PULLUP);
+    pinMode(RAIN_PIN, INPUT_PULLUP);
 
+    dht.begin();
     setRelay(false);
     setBuzzer(false);
     connectToWiFi();
@@ -216,19 +232,46 @@ void setup() {
 }
 
 void loop() {
-    handleLocalButton();
-
     if (millis() - lastStatusReadAt >= STATUS_INTERVAL_MS) {
         lastStatusReadAt = millis();
         readServerStatus();
     }
 
-    bool theftDetected = digitalRead(IR_PIN) == LOW;
-    setBuzzer(theftDetected);
+    bool ir1Detected = digitalRead(IR_1_PIN) == LOW;
+    bool ir2Detected = digitalRead(IR_2_PIN) == LOW;
+    bool rainDetected = digitalRead(RAIN_PIN) == LOW;
+    bool floatSwitchDry = digitalRead(FLOAT_SWITCH_PIN) == LOW;
+
+    setBuzzer(ir1Detected || ir2Detected || floatSwitchDry);
 
     if (millis() - lastSensorSendAt >= SENSOR_INTERVAL_MS) {
         lastSensorSendAt = millis();
-        sendSensorData(readSoilMoisture(), theftDetected);
+
+        float startMoisture = readMoisture(SOIL_START_PIN);
+        float endMoisture = readMoisture(SOIL_END_PIN);
+        float pondLevel = readPondLevel();
+        float temperature = dht.readTemperature();
+        float humidity = dht.readHumidity();
+
+        if (isnan(temperature)) {
+            temperature = -999.0;
+        }
+
+        if (isnan(humidity)) {
+            humidity = -999.0;
+        }
+
+        sendSensorData(
+            startMoisture,
+            endMoisture,
+            pondLevel,
+            temperature,
+            humidity,
+            ir1Detected,
+            ir2Detected,
+            rainDetected,
+            floatSwitchDry
+        );
     }
 
     delay(20);

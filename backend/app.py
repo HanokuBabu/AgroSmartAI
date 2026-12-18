@@ -28,11 +28,22 @@ system_config = {
     "crop": "Rice",
     "stage": "Seedling",
     "mode": "AUTOMATIC",
+    "pump_purpose": "FIELD",
     "pump": "OFF",
+    "pump_reason": "Waiting for sensor data",
     "soil_moisture": None,
+    "soil_moisture_start": None,
+    "soil_moisture_end": None,
     "threshold": 35.0,
     "stop_threshold": 55.0,
     "sensor_last_updated": None,
+    "pond_water_level": None,
+    "temperature": None,
+    "humidity": None,
+    "rain_detected": False,
+    "float_switch_dry": False,
+    "ir_theft_1": False,
+    "ir_theft_2": False,
     "theft_detected": False,
     "theft_last_updated": None,
     "local_button": "RELEASED",
@@ -95,25 +106,64 @@ def automatic_irrigation_control():
     if system_config["mode"] != "AUTOMATIC":
         return
 
-    moisture = system_config["soil_moisture"]
-    start = system_config["threshold"]
-    stop = system_config["stop_threshold"]
-
-    if moisture is None or start is None or stop is None:
+    if system_config["float_switch_dry"]:
         system_config["pump"] = "OFF"
+        system_config["pump_reason"] = "Borewell is dry"
         return
 
-    if start >= stop:
+    if system_config["rain_detected"]:
         system_config["pump"] = "OFF"
+        system_config["pump_reason"] = "Rain detected"
         return
 
-    if moisture < start:
+    if system_config["pump_purpose"] == "POND":
+        level = system_config["pond_water_level"]
+
+        if level is None:
+            system_config["pump"] = "OFF"
+            system_config["pump_reason"] = "Waiting for pond level"
+            return
+
+        if level <= 25:
+            system_config["pump"] = "ON"
+            system_config["pump_reason"] = "Pond water level is low"
+
+        elif level >= 75:
+            system_config["pump"] = "OFF"
+            system_config["pump_reason"] = "Pond water level is full"
+
+        return
+
+    start_moisture = system_config["soil_moisture_start"]
+    end_moisture = system_config["soil_moisture_end"]
+
+    if start_moisture is None and end_moisture is None:
+        system_config["pump"] = "OFF"
+        system_config["pump_reason"] = "Waiting for soil sensors"
+        return
+
+    if end_moisture is not None and end_moisture >= 75:
+        system_config["pump"] = "OFF"
+        system_config["pump_reason"] = "Field end moisture is sufficient"
+        return
+
+    if (
+        (start_moisture is not None and start_moisture <= 25)
+        or (end_moisture is not None and end_moisture <= 25)
+    ):
         system_config["pump"] = "ON"
+        system_config["pump_reason"] = "Soil moisture is low"
 
-    elif moisture >= stop:
+    elif (
+        start_moisture is not None
+        and start_moisture >= 75
+        and end_moisture is not None
+        and end_moisture >= 75
+    ):
         system_config["pump"] = "OFF"
+        system_config["pump_reason"] = "Field moisture is sufficient"
 
-    # Between thresholds, retain previous pump state.
+    # Between thresholds, retain the previous pump state.
 
 
 # ==========================================
@@ -179,6 +229,13 @@ def update_config():
     if data.get("mode") in ["AUTOMATIC", "MANUAL"]:
         system_config["mode"] = data["mode"]
 
+    if data.get("pump_purpose") in ["FIELD", "POND"]:
+        if data["pump_purpose"] != system_config["pump_purpose"]:
+            system_config["pump"] = "OFF"
+            system_config["pump_reason"] = "Pump purpose changed"
+
+        system_config["pump_purpose"] = data["pump_purpose"]
+
     update_crop_thresholds()
     automatic_irrigation_control()
 
@@ -205,19 +262,112 @@ def update_sensor():
                 "error": "Invalid ESP32 API key."
             }), 401
 
-    moisture = data.get("soil_moisture")
+    start_moisture = data.get("soil_moisture_start")
+    if start_moisture is None:
+        start_moisture = data.get("soil_moisture")
 
     if (
-        isinstance(moisture, bool)
-        or not isinstance(moisture, (int, float))
-        or not 0 <= moisture <= 100
+        isinstance(start_moisture, bool)
+        or not isinstance(start_moisture, (int, float))
+        or not 0 <= start_moisture <= 100
     ):
         return jsonify({
-            "error": "Moisture must be between 0 and 100."
+            "error": "Start moisture must be between 0 and 100."
         }), 400
 
-    system_config["soil_moisture"] = float(moisture)
+    end_moisture = data.get("soil_moisture_end")
+    if (
+        end_moisture is not None
+        and (
+            isinstance(end_moisture, bool)
+            or not isinstance(end_moisture, (int, float))
+            or not 0 <= end_moisture <= 100
+        )
+    ):
+        return jsonify({
+            "error": "End moisture must be between 0 and 100."
+        }), 400
+
+    pond_level = data.get("pond_water_level")
+    if (
+        pond_level is not None
+        and (
+            isinstance(pond_level, bool)
+            or not isinstance(pond_level, (int, float))
+            or not -1 <= pond_level <= 100
+        )
+    ):
+        return jsonify({
+            "error": "Pond water level must be between 0 and 100."
+        }), 400
+
+    temperature = data.get("temperature")
+    if (
+        temperature is not None
+        and (
+            isinstance(temperature, bool)
+            or not isinstance(temperature, (int, float))
+            or not -999 <= temperature <= 100
+        )
+    ):
+        return jsonify({
+            "error": "Temperature is outside the supported range."
+        }), 400
+
+    humidity = data.get("humidity")
+    if (
+        humidity is not None
+        and (
+            isinstance(humidity, bool)
+            or not isinstance(humidity, (int, float))
+            or not -999 <= humidity <= 100
+        )
+    ):
+        return jsonify({
+            "error": "Humidity must be between 0 and 100."
+        }), 400
+
+    bool_fields = [
+        "ir_theft_1",
+        "ir_theft_2",
+        "rain_detected",
+        "float_switch_dry"
+    ]
+
+    for field in bool_fields:
+        if field in data and not isinstance(data[field], bool):
+            return jsonify({
+                "error": f"{field} must be a boolean."
+            }), 400
+
+    system_config["soil_moisture"] = float(start_moisture)
+    system_config["soil_moisture_start"] = float(start_moisture)
+    system_config["soil_moisture_end"] = (
+        float(end_moisture)
+        if end_moisture is not None
+        else None
+    )
+    system_config["pond_water_level"] = (
+        float(pond_level)
+        if pond_level is not None and pond_level >= 0
+        else None
+    )
+    system_config["temperature"] = (
+        float(temperature)
+        if temperature is not None and temperature > -999
+        else None
+    )
+    system_config["humidity"] = (
+        float(humidity)
+        if humidity is not None and humidity > -999
+        else None
+    )
+
     system_config["sensor_last_updated"] = datetime.now(timezone.utc).isoformat()
+
+    for field in bool_fields:
+        if field in data:
+            system_config[field] = data[field]
 
     if "ir_theft" in data:
         if not isinstance(data["ir_theft"], bool):
@@ -225,13 +375,19 @@ def update_sensor():
                 "error": "ir_theft must be a boolean."
             }), 400
 
-        theft_detected = data["ir_theft"]
-        system_config["theft_detected"] = theft_detected
-        system_config["theft_last_updated"] = (
-            datetime.now(timezone.utc).isoformat()
-            if theft_detected
-            else None
-        )
+        system_config["ir_theft_1"] = data["ir_theft"]
+        system_config["ir_theft_2"] = data["ir_theft"]
+
+    theft_detected = (
+        system_config["ir_theft_1"]
+        or system_config["ir_theft_2"]
+    )
+    system_config["theft_detected"] = theft_detected
+    system_config["theft_last_updated"] = (
+        datetime.now(timezone.utc).isoformat()
+        if theft_detected
+        else None
+    )
 
     if data.get("local_button") in ["PRESSED", "RELEASED"]:
         system_config["local_button"] = data["local_button"]
@@ -240,7 +396,9 @@ def update_sensor():
 
     return jsonify({
         "message": "Sensor reading received",
-        "soil_moisture": system_config["soil_moisture"],
+        "soil_moisture_start": system_config["soil_moisture_start"],
+        "soil_moisture_end": system_config["soil_moisture_end"],
+        "pond_water_level": system_config["pond_water_level"],
         "pump": system_config["pump"]
     })
 
@@ -311,6 +469,16 @@ def manual_pump():
     if command not in ["ON", "OFF"]:
         return jsonify({
             "error": "Pump command must be ON or OFF."
+        }), 400
+
+    if command == "ON" and system_config["float_switch_dry"]:
+        return jsonify({
+            "error": "Pump cannot run while the borewell is dry."
+        }), 400
+
+    if command == "ON" and system_config["rain_detected"]:
+        return jsonify({
+            "error": "Pump cannot run while rain is detected."
         }), 400
 
     system_config["pump"] = command

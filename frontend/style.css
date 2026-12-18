@@ -511,6 +511,10 @@ input:focus {
     background: var(--surface-soft);
 }
 
+.purpose-control {
+    margin-top: 12px;
+}
+
 .segmented-control button {
     height: 40px;
     border: 0;
