@@ -26,6 +26,7 @@ const unsigned long STATUS_INTERVAL_MS = 2000;
 
 const int ADC_DRY = 1400;
 const int ADC_WET = 4095;
+const int RAIN_ANALOG_ACTIVE_LIMIT = 2000;
 const float TANK_HEIGHT_CM = 100.0;
 
 DHT dht(DHT_PIN, DHT11);
@@ -85,6 +86,7 @@ float readPondLevel() {
     );
 
     if (duration == 0) {
+        Serial.println("Ultrasonic echo timeout");
         return -1.0;
     }
 
@@ -93,6 +95,13 @@ float readPondLevel() {
         (TANK_HEIGHT_CM - distanceCm)
         / TANK_HEIGHT_CM
     ) * 100.0;
+
+    Serial.printf(
+        "Ultrasonic: duration %ld us, distance %.1f cm, level %.1f%%\n",
+        duration,
+        distanceCm,
+        level
+    );
 
     return constrain(level, 0.0, 100.0);
 }
@@ -105,6 +114,7 @@ bool sendSensorData(
     float humidity,
     bool ir1Detected,
     bool ir2Detected,
+    int rainAnalog,
     bool rainDetected,
     bool floatSwitchDry
 ) {
@@ -133,6 +143,7 @@ bool sendSensorData(
         "\"humidity\":%.1f,"
         "\"ir_theft_1\":%s,"
         "\"ir_theft_2\":%s,"
+        "\"rain_analog\":%d,"
         "\"rain_detected\":%s,"
         "\"float_switch_dry\":%s}",
         startMoisture,
@@ -142,6 +153,7 @@ bool sendSensorData(
         humidity,
         ir1Detected ? "true" : "false",
         ir2Detected ? "true" : "false",
+        rainAnalog,
         rainDetected ? "true" : "false",
         floatSwitchDry ? "true" : "false"
     );
@@ -222,7 +234,7 @@ void setup() {
     pinMode(ULTRASONIC_TRIG_PIN, OUTPUT);
     pinMode(ULTRASONIC_ECHO_PIN, INPUT);
     pinMode(FLOAT_SWITCH_PIN, INPUT_PULLUP);
-    pinMode(RAIN_PIN, INPUT_PULLUP);
+    pinMode(RAIN_PIN, INPUT);
 
     dht.begin();
     setRelay(false);
@@ -239,7 +251,8 @@ void loop() {
 
     bool ir1Detected = digitalRead(IR_1_PIN) == LOW;
     bool ir2Detected = digitalRead(IR_2_PIN) == LOW;
-    bool rainDetected = digitalRead(RAIN_PIN) == LOW;
+    int rainAnalog = analogRead(RAIN_PIN);
+    bool rainDetected = rainAnalog < RAIN_ANALOG_ACTIVE_LIMIT;
     bool floatSwitchDry = digitalRead(FLOAT_SWITCH_PIN) == LOW;
 
     setBuzzer(ir1Detected || ir2Detected || floatSwitchDry);
@@ -250,6 +263,7 @@ void loop() {
         float startMoisture = readMoisture(SOIL_START_PIN);
         float endMoisture = readMoisture(SOIL_END_PIN);
         float pondLevel = readPondLevel();
+        Serial.printf("Rain analog: %d\n", rainAnalog);
         float temperature = dht.readTemperature();
         float humidity = dht.readHumidity();
 
@@ -269,6 +283,7 @@ void loop() {
             humidity,
             ir1Detected,
             ir2Detected,
+            rainAnalog,
             rainDetected,
             floatSwitchDry
         );

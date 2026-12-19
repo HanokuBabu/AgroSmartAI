@@ -10,7 +10,7 @@ Ultrasonic TRIG	GPIO5	Trigger
 Ultrasonic ECHO	GPIO4	Echo through voltage divider
 DHT11 DATA	GPIO19	Data with 10k pull-up
 Float switch	GPIO25	Signal to switch; other terminal to GND
-Rain sensor digital	GPIO33	Digital output; LOW means rain
+Rain sensor analog	GPIO33	Analog output (AO)
 
 Power and grounds
 ESP32: USB or regulated 5V supply.
@@ -26,11 +26,15 @@ Important wiring notes
 Ultrasonic ECHO produces 5V. Use a voltage divider:
 1kΩ from ECHO to GPIO4
 2kΩ from GPIO4 to GND
+The ultrasonic VCC must be 5V, GND must connect to ESP32 GND,
+and TRIG/ECHO must connect to GPIO5/GPIO4 respectively.
+The rain sensor AO output connects to GPIO33; the rain sensor
+VCC/GND connect to 5V/GND. Do not connect the rain sensor D0 output
+to GPIO33 because the firmware reads the analog output.
 Never connect the motor directly to ESP32 GPIO26.
 Relay COM and NO switch the motor supply.
 Use a separate 5V motor supply with common ground.
 For a 5V buzzer, use an NPN transistor or a 3.3V buzzer.
 The float switch code considers LOW as dry. Reverse the switch logic if your switch behaves differently.
-The current rain code uses the digital output and considers LOW rain.
-If your rain module exposes only an analog output, add analog-threshold logic
-before using it with this firmware.
+The rain code uses the analog output and considers low ADC values rain.
+Calibrate RAIN_ANALOG_ACTIVE_LIMIT for your rain module.
