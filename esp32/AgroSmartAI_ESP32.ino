@@ -23,6 +23,7 @@ const int RAIN_PIN = 33;
 
 const unsigned long SENSOR_INTERVAL_MS = 1000;
 const unsigned long STATUS_INTERVAL_MS = 2000;
+const char* FIRMWARE_VERSION = "2026-12-19-rain-ultrasonic";
 
 const int ADC_DRY = 1400;
 const int ADC_WET = 4095;
@@ -224,6 +225,7 @@ bool readServerStatus() {
 void setup() {
     Serial.begin(115200);
     analogReadResolution(12);
+    Serial.printf("AgroSmartAI firmware: %s\n", FIRMWARE_VERSION);
 
     pinMode(SOIL_START_PIN, INPUT);
     pinMode(SOIL_END_PIN, INPUT);
