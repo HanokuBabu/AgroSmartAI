@@ -660,11 +660,6 @@ async function updateDashboard() {
         );
 
         display(
-            "safetyStatus",
-            data.rain_detected ? "Rain" : "No rain"
-        );
-
-        display(
             "rainAnalog",
             data.rain_analog != null
                 ? String(data.rain_analog)
