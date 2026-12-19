@@ -69,6 +69,11 @@ float readMoisture(int pin) {
     }
 
     int adcValue = total / sampleCount;
+    Serial.printf(
+        "Soil ADC GPIO%d: %d\n",
+        pin,
+        adcValue
+    );
     int moisture = map(adcValue, ADC_DRY, ADC_WET, 0, 100);
     return static_cast<float>(constrain(moisture, 0, 100));
 }
