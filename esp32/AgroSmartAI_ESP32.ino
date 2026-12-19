@@ -24,8 +24,8 @@ const int RAIN_PIN = 33;
 const unsigned long SENSOR_INTERVAL_MS = 1000;
 const unsigned long STATUS_INTERVAL_MS = 2000;
 
-const int ADC_DRY = 4095;
-const int ADC_WET = 1400;
+const int ADC_DRY = 1400;
+const int ADC_WET = 4095;
 const float TANK_HEIGHT_CM = 100.0;
 
 DHT dht(DHT_PIN, DHT11);
