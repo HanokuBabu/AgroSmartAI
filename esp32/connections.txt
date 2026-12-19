@@ -31,6 +31,9 @@ and TRIG/ECHO must connect to GPIO5/GPIO4 respectively.
 The rain sensor AO output connects to GPIO33; the rain sensor
 VCC/GND connect to 5V/GND. Do not connect the rain sensor D0 output
 to GPIO33 because the firmware reads the analog output.
+The DSK board is the rain sensing plate. The MH-RD board is the
+controller/comparator module. Connect DSK to MH-RD using the supplied
+four-pin connector, then connect only MH-RD AO/VCC/GND to GPIO33/5V/GND.
 Never connect the motor directly to ESP32 GPIO26.
 Relay COM and NO switch the motor supply.
 Use a separate 5V motor supply with common ground.
