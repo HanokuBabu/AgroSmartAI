@@ -660,20 +660,9 @@ async function updateDashboard() {
         );
 
         display(
-            "dhtReading",
-            data.temperature != null && data.humidity != null
-                ? `${Number(data.temperature).toFixed(1)}°C / ${Number(data.humidity).toFixed(1)}%`
-                : "-- / --"
-        );
-
-        const safetyParts = [];
-        safetyParts.push(
-            data.float_switch_dry ? "Borewell dry" : "Borewell OK"
-        );
-        safetyParts.push(
+            "safetyStatus",
             data.rain_detected ? "Rain" : "No rain"
         );
-        display("safetyStatus", safetyParts.join(" | "));
 
         display(
             "rainAnalog",
